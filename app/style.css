@@ -167,6 +167,18 @@ input.num { width: 110px; }
 .tip { background: #f3ead2; border-color: #e2d3ac; }
 .goal-nums { font-size: 1.05rem; margin: 4px 0 8px; }
 
+/* Insights page */
+.delta-up { color: var(--red); font-weight: 700; }
+.delta-down { color: var(--green-soft); font-weight: 700; }
+tr.paid-row td { color: var(--muted); }
+.result-box {
+  background: #eef4ef; border: 1px solid #cfe0d2;
+  border-radius: 12px; padding: 14px 16px; margin-top: 14px;
+}
+.result-box p { margin: .3em 0; }
+.big-result { font-size: 1.1rem; }
+input[type=range] { width: 220px; padding: 7px 0; }
+
 /* Phone layout */
 @media (max-width: 720px) {
   .stats { grid-template-columns: 1fr 1fr; }

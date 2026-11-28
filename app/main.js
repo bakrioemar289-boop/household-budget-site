@@ -1,8 +1,8 @@
 // Boot and routing for NestEgg. Hash routes pick the view; one delegated
 // listener on #app handles every button, form and filter on the site.
 
-import { state, addTransaction, deleteTransaction, updateEnvelopeBudget, addEnvelope, addToGoal, addGoal, resetState } from './store.js';
-import { dashboardView, budgetView, transactionsView, monthsView, goalsView } from './views.js';
+import { state, addTransaction, deleteTransaction, updateEnvelopeBudget, addEnvelope, addToGoal, addGoal, resetState, toggleBill } from './store.js';
+import { dashboardView, budgetView, transactionsView, monthsView, goalsView, insightsView, whatIfHtml } from './views.js';
 
 const app = document.getElementById('app');
 
@@ -17,6 +17,7 @@ function route() {
   if (hash.startsWith('#/transactions')) return transactionsView(txCat, txQuery);
   if (hash === '#/months') return monthsView();
   if (hash === '#/goals') return goalsView();
+  if (hash === '#/insights') return insightsView();
   return dashboardView();
 }
 
@@ -41,6 +42,18 @@ function rerenderKeepFilters() {
   }
 }
 
+// Recompute the what-if result box in place: the slider and the
+// select stay put, so dragging the slider never loses focus.
+function refreshWhatIf() {
+  const cat = document.getElementById('whatif-cat');
+  const cut = document.getElementById('whatif-cut');
+  const label = document.getElementById('whatif-cut-label');
+  const box = document.getElementById('whatif-result');
+  if (!cat || !cut || !box) return;
+  if (label) label.textContent = cut.value + '%';
+  box.innerHTML = whatIfHtml(cat.value, Number(cut.value));
+}
+
 // Budget inputs apply as soon as they change.
 app.addEventListener('change', (event) => {
   const input = event.target;
@@ -54,12 +67,18 @@ app.addEventListener('change', (event) => {
     txCat = input.value;
     render();
   }
+  if (input.id === 'whatif-cat') {
+    refreshWhatIf();
+  }
 });
 
 app.addEventListener('input', (event) => {
   if (event.target.id === 'filter-q') {
     txQuery = event.target.value;
     rerenderKeepFilters();
+  }
+  if (event.target.id === 'whatif-cut') {
+    refreshWhatIf();
   }
 });
 
@@ -68,6 +87,10 @@ app.addEventListener('click', (event) => {
   if (!btn) return;
   if (btn.dataset.action === 'delete-tx') {
     deleteTransaction(btn.dataset.id);
+    render();
+  }
+  if (btn.dataset.action === 'toggle-bill') {
+    toggleBill(btn.dataset.id);
     render();
   }
   if (btn.dataset.action === 'reset') {

@@ -3,7 +3,7 @@
 // in localStorage when it can, and derives every total from the raw rows
 // so no two numbers on the site can disagree.
 
-import { ENVELOPES, TRANSACTIONS, GOALS, INCOME, MONTHS } from './data.js';
+import { ENVELOPES, TRANSACTIONS, GOALS, INCOME, MONTHS, OCTOBER_SPENT, BILLS } from './data.js';
 
 const KEY = 'nestegg-state-v1';
 
@@ -16,6 +16,8 @@ function freshState() {
     envelopes: clone(ENVELOPES),
     transactions: clone(TRANSACTIONS),
     goals: clone(GOALS),
+    // Bill id -> true once the family marks that bill paid.
+    billsPaid: {},
   };
 }
 
@@ -26,6 +28,9 @@ function load() {
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.envelopes)) {
       return freshState();
+    }
+    if (!parsed.billsPaid || typeof parsed.billsPaid !== 'object') {
+      parsed.billsPaid = {};
     }
     return parsed;
   } catch (err) {
@@ -48,6 +53,7 @@ export function resetState() {
   state.envelopes = next.envelopes;
   state.transactions = next.transactions;
   state.goals = next.goals;
+  state.billsPaid = next.billsPaid;
   save(state);
 }
 
@@ -105,6 +111,78 @@ export function envelopeRows() {
     spent: spent[env.id] || 0,
     left: env.budget - (spent[env.id] || 0),
   }));
+}
+
+// --- Insights: month over month, bills, what-if. ---
+
+// One row per spending envelope: what October cost, what November cost
+// so far, and the change between them. November comes from the live
+// transactions; October from the category totals in data.js.
+export function monthOverMonth() {
+  const spent = spentByCategory();
+  const rows = state.envelopes
+    .filter((env) => env.id !== 'savings')
+    .map((env) => {
+      const oct = OCTOBER_SPENT[env.id] || 0;
+      const nov = spent[env.id] || 0;
+      const delta = nov - oct;
+      return {
+        id: env.id,
+        label: env.label,
+        oct,
+        nov,
+        delta,
+        deltaPct: oct > 0 ? delta / oct : 0,
+      };
+    });
+  const octTotal = rows.reduce((s, r) => s + r.oct, 0);
+  const novTotal = rows.reduce((s, r) => s + r.nov, 0);
+  return {
+    rows,
+    octTotal,
+    novTotal,
+    deltaTotal: novTotal - octTotal,
+    deltaPctTotal: octTotal > 0 ? (novTotal - octTotal) / octTotal : 0,
+  };
+}
+
+// December bills with their paid flags from the stored state.
+export function billRows() {
+  return BILLS.map((b) => ({ ...b, paid: !!state.billsPaid[b.id] }));
+}
+
+export function billsTotals() {
+  const rows = billRows();
+  const total = rows.reduce((s, b) => s + b.amount, 0);
+  const paid = rows.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0);
+  return {
+    rows,
+    total,
+    paid,
+    remaining: total - paid,
+    paidCount: rows.filter((b) => b.paid).length,
+  };
+}
+
+export function toggleBill(id) {
+  state.billsPaid[id] = !state.billsPaid[id];
+  save(state);
+}
+
+// What-if: cut one category by a percentage and bank the saving.
+// `save` is what the family would keep each month; the new spending
+// and the new savings both come from the real November figures.
+export function whatIf(catId, cutPct) {
+  const spent = spentByCategory();
+  const catSpent = spent[catId] || 0;
+  const save = (catSpent * cutPct) / 100;
+  return {
+    catSpent,
+    save,
+    newSpending: spendingTotal() - save,
+    newSavings: savingsTotal() + save,
+    yearly: save * 12,
+  };
 }
 
 // --- Mutations. Each one saves, so a reload keeps the change. ---

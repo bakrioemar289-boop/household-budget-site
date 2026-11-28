@@ -5,7 +5,8 @@
 import { HOUSEHOLD, CAT_COLOURS } from './data.js';
 import {
   state, incomeTotal, spendingTotal, savingsTotal, leftToSpend,
-  envelopeRows, monthRows, money, money0, pct, shortDate,
+  envelopeRows, monthRows, monthOverMonth, billRows, billsTotals,
+  whatIf, money, money0, pct, shortDate,
 } from './store.js';
 import { donutChart, incomeBars } from './charts.js';
 
@@ -26,6 +27,7 @@ function nav(active) {
     ['#/transactions', 'Transactions'],
     ['#/months', 'Monthly'],
     ['#/goals', 'Goals'],
+    ['#/insights', 'Insights & bills'],
   ];
   return `<nav class="tabs">${links
     .map(([href, label]) => `<a href="${href}" class="${active === href ? 'active' : ''}">${label}</a>`)
@@ -244,7 +246,97 @@ export function monthsView() {
     </section>`;
 }
 
-// --- Savings goals ---
+// --- Insights & bills ---
+
+function deltaCell(delta, deltaPct) {
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+  const cls = delta > 0 ? 'delta-up' : delta < 0 ? 'delta-down' : '';
+  const pctSign = deltaPct > 0 ? '+' : deltaPct < 0 ? '−' : '';
+  const amount = Math.abs(delta).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pctText = Math.abs(deltaPct * 100).toFixed(1);
+  return `<span class="${cls}">${sign}$${amount} · ${pctSign}${pctText}%</span>`;
+}
+
+// The result box of the what-if calculator. main.js re-renders just
+// this box as the slider moves, so the slider never loses focus.
+export function whatIfHtml(catId, cutPct) {
+  const label = (state.envelopes.find((e) => e.id === catId) || { label: catId }).label;
+  const r = whatIf(catId, cutPct);
+  if (cutPct <= 0) {
+    return `<p>Pick a cut above 0% to see what the family would keep. ${esc(label)} costs ${money(r.catSpent)} a month right now.</p>`;
+  }
+  return `<p class="big-result">Cutting ${esc(label)} by ${cutPct}% would save <strong>${money(r.save)} a month</strong> — ${money(r.yearly)} over a year.</p>
+    <p>Monthly spending would fall to <strong>${money(r.newSpending)}</strong> and, banked instead of spent, monthly savings would rise to <strong>${money(r.newSavings)}</strong>.</p>`;
+}
+
+export function insightsView() {
+  const mom = monthOverMonth();
+  const bills = billsTotals();
+  const cats = state.envelopes.filter((e) => e.id !== 'savings');
+  const defaultCat = 'groceries';
+  const defaultCut = 20;
+  return `<header class="page-head"><h1>Insights &amp; bills</h1>
+      <p>How November compares with October, what is due in December, and what a small cut in one category would save.</p></header>
+    ${nav('#/insights')}
+    <section class="card">
+      <h2>November vs October, by category</h2>
+      <table class="tx-table">
+        <thead><tr><th>Category</th><th>October</th><th>November</th><th>Change</th></tr></thead>
+        <tbody>
+        ${mom.rows
+          .map(
+            (r) => `<tr>
+              <td><strong>${esc(r.label)}</strong></td>
+              <td>${money(r.oct)}</td>
+              <td>${money(r.nov)}</td>
+              <td>${deltaCell(r.delta, r.deltaPct)}</td>
+            </tr>`,
+          )
+          .join('')}
+        </tbody>
+        <tfoot><tr><td><strong>Total spending</strong></td><td><strong>${money(mom.octTotal)}</strong></td>
+          <td><strong>${money(mom.novTotal)}</strong></td><td><strong>${deltaCell(mom.deltaTotal, mom.deltaPctTotal)}</strong></td></tr></tfoot>
+      </table>
+      <p class="muted">October ran heavy: Leo's school term started (uniforms, shoes and books), Tom needed new glasses, and the washing machine broke down. November is back to normal — ${money(-mom.deltaTotal)} less spending than October.</p>
+    </section>
+    <section class="card">
+      <h2>Bills due in December</h2>
+      <table class="tx-table">
+        <thead><tr><th>Bill</th><th>Due</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        ${bills.rows
+          .map(
+            (b) => `<tr class="${b.paid ? 'paid-row' : ''}">
+              <td><strong>${esc(b.label)}</strong></td>
+              <td>${shortDate(b.due)}</td>
+              <td>${money(b.amount)}</td>
+              <td>${b.paid ? '<span class="pill done">Paid ✓</span>' : '<span class="pill">Due</span>'}</td>
+              <td><button class="btn small" data-action="toggle-bill" data-id="${b.id}">${b.paid ? 'Mark unpaid' : 'Mark paid'}</button></td>
+            </tr>`,
+          )
+          .join('')}
+        </tbody>
+      </table>
+      <p><strong>${bills.paidCount} of ${bills.rows.length} paid</strong> · ${money(bills.paid)} paid · ${money(bills.remaining)} still to pay.</p>
+      <p class="muted">December income is ${money0(incomeTotal())}; after these bills, ${money(incomeTotal() - bills.total)} is left for everything else in December.</p>
+    </section>
+    <section class="card">
+      <h2>What if we cut back a little?</h2>
+      <div class="inline-form">
+        <label>Category
+          <select id="whatif-cat">
+            ${cats.map((c) => `<option value="${c.id}" ${c.id === defaultCat ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+          </select>
+        </label>
+        <label>Cut by <span id="whatif-cut-label">${defaultCut}%</span>
+          <input id="whatif-cut" type="range" min="0" max="50" step="5" value="${defaultCut}">
+        </label>
+      </div>
+      <div id="whatif-result" class="result-box">${whatIfHtml(defaultCat, defaultCut)}</div>
+      <p class="muted">The saving is worked out from November's real spending in that category, and the new figures use the family's real income, spending and savings.</p>
+    </section>`;
+}
+
 
 export function goalsView() {
   const totalSaved = state.goals.reduce((s, g) => s + g.saved, 0);

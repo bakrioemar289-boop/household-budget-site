@@ -72,6 +72,37 @@ export const TRANSACTIONS = [
   { id: 't35', date: '2026-11-27', desc: 'Phone top-up — Maya', cat: 'everyday', amount: 20.00 },
 ];
 
+// October 2026 spending per category, the family's bookkeeping for
+// the month before. These are category totals (not single spends), and
+// they add to $5,060.00 — the October figure in MONTHS below, so the
+// comparison page can never disagree with the monthly view.
+// October ran heavy: Leo's school term started (uniforms, shoes and
+// books), Tom needed new glasses, and the washing machine broke down.
+export const OCTOBER_SPENT = {
+  housing: 1650.00,
+  groceries: 845.60,
+  transport: 412.30,
+  utilities: 348.90,
+  school: 612.45,
+  dining: 214.75,
+  health: 486.20,
+  everyday: 489.80,
+};
+
+// Bills coming up in December 2026. Amounts that also appear in the
+// November transactions match them (rent, electricity, water, internet,
+// school lunches); the car insurance is the quarterly payment, due in
+// December rather than November. `paid` starts false for all of them;
+// the site stores each toggle in localStorage (see store.js).
+export const BILLS = [
+  { id: 'b1', label: 'Rent — Maple Court Apt 4B', amount: 1650.00, due: '2026-12-01' },
+  { id: 'b2', label: 'Electricity — November usage', amount: 128.40, due: '2026-12-04' },
+  { id: 'b3', label: 'School lunches — December', amount: 85.00, due: '2026-12-05' },
+  { id: 'b4', label: 'Water — November usage', amount: 46.20, due: '2026-12-07' },
+  { id: 'b5', label: 'Internet — December', amount: 79.00, due: '2026-12-11' },
+  { id: 'b6', label: 'Car insurance — quarterly', amount: 96.00, due: '2026-12-15' },
+];
+
 // Past months, for the monthly view. Income was $6,000 every month;
 // `spent` is spending only (the $900 savings transfer is not in it).
 export const MONTHS = [
